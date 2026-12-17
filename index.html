@@ -84,6 +84,8 @@ kbd{font:600 11px/1 var(--body);background:#0f1610;border:1px solid var(--line);
 .btns{display:flex;gap:12px}
 .tbtn{width:78px;height:78px;border-radius:50%;font-size:12px;line-height:1.2;padding:0;touch-action:none}
 .tbtn.kick{background:#3a2b1a;border-color:var(--reed)}
+.tbtn.esta{background:#5a1a12;border-color:#ff6a4a;color:#ffd34d;animation:estaPulse .5s steps(2) infinite}
+@media (prefers-reduced-motion: reduce){ .tbtn.esta{animation:none} }
 .mid .esta{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .mid .esta.ready{color:#ff6a4a;animation:estaPulse .5s steps(2) infinite}
 @keyframes estaPulse{50%{color:#ffd34d}}
@@ -137,6 +139,7 @@ button:disabled{opacity:.5;cursor:default}
   .touchmode .tbtn{opacity:.9}
   .touchmode #tButt{width:94px;height:94px}
   .touchmode #tKick{width:72px;height:72px;margin-bottom:70px}
+  .touchmode #tEsta{width:72px;height:72px;margin-bottom:150px}
   .touchmode .card{padding:12px 14px;gap:8px}
   .touchmode .card h2{font-size:20px}
   .touchmode .card p{font-size:12.5px}
@@ -167,7 +170,7 @@ button:disabled{opacity:.5;cursor:default}
     <div class="mid">
       <span class="wave" id="waveTxt">Wave 0</span>
       <span class="routed"><span id="routedTxt">0</span> geese routed</span>
-      <span class="esta" id="estaTxt">Estaban ○○○</span>
+      <span class="esta" id="estaTxt">Estaban ▱▱▱▱▱▱▱▱▱▱</span>
     </div>
     <div class="meter right">
       <div class="lbl"><b id="ctlTxt">100%</b> Pond held</div>
@@ -182,14 +185,15 @@ button:disabled{opacity:.5;cursor:default}
       <div class="card">
         <h2>The geese want your pond.</h2>
         <p>You are Willow, a doe with a broken front leg and one pond. Flocks of Canada geese keep landing on it. Every goose on the water drains your hold on the pond. Drive them off before they take it, and don't let them peck you into the reeds.</p>
-        <p>Grab glowing orbs for power-ups. Every third one summons Estaban, the white demon chihuahua. Every third wave brings a boss.</p>
+        <p>Grab glowing orbs for power-ups. Your own headbutts and kicks build Estaban's fury. When it's full, call in the white demon chihuahua whenever you need him. Every third wave brings a boss.</p>
         <div class="keys">
           <span><kbd>WASD</kbd> <kbd>Arrows</kbd></span><span>Hobble around</span>
           <span><kbd>Space</kbd> <kbd>J</kbd></span><span>Headbutt, aimed where you're moving</span>
           <span><kbd>K</kbd> <kbd>L</kbd></span><span>Hind-leg kick behind you. Slow to wind up on three good legs, but it hits hard.</span>
+          <span><kbd>E</kbd></span><span>Summon Estaban, once his fury is full</span>
           <span><kbd>P</kbd></span><span>Pause</span>
         </div>
-        <p class="touchonly">Use the stick to hobble. <b>Headbutt</b> aims where you're moving. <b>Kick</b> hits behind you.</p>
+        <p class="touchonly">Use the stick to hobble. <b>Headbutt</b> aims where you're moving. <b>Kick</b> hits behind you. When Estaban's fury is full, an <b>Estaban</b> button appears.</p>
         <p class="fine">Opponent: <i>Branta canadensis</i>. Avg. mass 3.6 kg. Wingspan 1.7 m. Temperament: yes.</p>
         <button class="go" id="startBtn" type="button">Defend the pond</button>
         <p class="fine" id="bestTitle"></p>
@@ -251,6 +255,7 @@ button:disabled{opacity:.5;cursor:default}
     <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or <kbd>&larr;</kbd><kbd>&uarr;</kbd><kbd>&darr;</kbd><kbd>&rarr;</kbd> Move</span>
     <span><kbd>Space</kbd> or <kbd>J</kbd> Headbutt</span>
     <span><kbd>K</kbd> or <kbd>L</kbd> Kick behind</span>
+    <span><kbd>E</kbd> Summon Estaban</span>
     <span><kbd>P</kbd> or <kbd>Esc</kbd> Pause</span>
   </div>
 
@@ -258,6 +263,7 @@ button:disabled{opacity:.5;cursor:default}
     <div class="joy" id="joy"><div class="joybase" id="joybase"><div class="knob" id="knob"></div></div></div>
     <div class="btns">
       <button class="tbtn" id="tButt" type="button">Head&shy;butt</button>
+      <button class="tbtn esta" id="tEsta" type="button" hidden>Estaban</button>
       <button class="tbtn kick" id="tKick" type="button">Kick</button>
     </div>
   </div>
@@ -267,6 +273,7 @@ button:disabled{opacity:.5;cursor:default}
     <span>Geese on the water drain the pond meter.</span>
     <span>Standing near the pond slowly wins it back.</span>
     <span>Fallen apples heal you. Glowing orbs give power-ups.</span>
+    <span>Your own hits fill Estaban's fury. Full? Press E.</span>
     <span>Every third wave brings a boss.</span>
   </div>
 </div>
@@ -371,6 +378,8 @@ button:disabled{opacity:.5;cursor:default}
     drum() { [0, 0.18, 0.36].forEach(t => tone('sine', 85, 55, 0.16, 0.5, t)); },
     pfft() { noise(0.12, 0.35, 350); tone('sine', 95, 45, 0.12, 0.3); },
     bleat() { tone('sawtooth', 560, 500, 0.12, 0.2, 0, honkBus); tone('sawtooth', 540, 480, 0.12, 0.2, 0.12, honkBus); tone('sawtooth', 520, 430, 0.2, 0.2, 0.24, honkBus); },
+    bunny() { tone('sine', 1800, 2600, 0.06, 0.08); tone('sine', 2200, 3000, 0.05, 0.06, 0.1); tone('sawtooth', 62, 40, 0.9, 0.28, 0.18); },
+    boing() { tone('sine', 380, 760, 0.09, 0.06); },
     power() { [660, 880, 1320].forEach((f, i) => tone('square', f, f, 0.08, 0.12, i * 0.06)); },
     boom() { tone('sine', 120, 30, 0.5, 0.9); noise(0.4, 0.5, 400); },
     laser() { tone('sawtooth', 1400, 1250, 0.16, 0.04); },
@@ -459,7 +468,7 @@ button:disabled{opacity:.5;cursor:default}
 
   // ---------- state ----------
   let mode = 'title';
-  let deer, geese, parts, pops, apples, items, shots, power, decoy, powerT, goats, spits, bossPending, bossT, bossCycle, esta, estabanCharge, estaKills, epic;
+  let deer, geese, parts, pops, apples, items, shots, power, decoy, powerT, goats, spits, bossPending, bossT, bossCycle, esta, fury, estaKills, epic, bunny;
   let slowmo = 0, flashT = 0;
   let control, routed, wave, waveState, waveTimer, toSpawn, gandersLeft, spawnT, appleT, banner, shake, time = 0, gid = 0;
   const keys = new Set();
@@ -498,7 +507,7 @@ button:disabled{opacity:.5;cursor:default}
     geese = []; parts = []; pops = []; apples = [];
     items = []; shots = []; power = null; decoy = null; powerT = rand(8, 11);
     goats = []; spits = []; bossPending = null; bossT = 0; bossCycle = 0;
-    esta = null; estabanCharge = 0; estaKills = 0; epic = null; slowmo = 0; flashT = 0;
+    esta = null; fury = 0; estaKills = 0; epic = null; bunny = null; slowmo = 0; flashT = 0;
     stopTheme();
     control = 100; routed = 0; wave = 0; waveState = 'between'; waveTimer = 1.0;
     toSpawn = 0; gandersLeft = 0; spawnT = 0; appleT = rand(14, 20); banner = null; shake = 0;
@@ -605,7 +614,8 @@ button:disabled{opacity:.5;cursor:default}
   function showPop(x, y, text, color = '#fff', size = 14, life = 0.9) { pops.push({ x, y, text, color, size, t: life, life }); }
 
   // ---------- combat ----------
-  function hitGoose(g, dmg, ang, force) {
+  function hitGoose(g, dmg, ang, force, byWillow) {
+    if (byWillow && g.state !== 'flee') addFury(dmg * 4 + (g.hp - dmg <= 0 ? (g.boss ? 30 : g.big ? 18 : 8) : 0));
     if (g.boss) { hitBoss(g, dmg, ang, force); return; }
     g.hp -= dmg;
     g.kbx = Math.cos(ang) * force; g.kby = Math.sin(ang) * force * 0.7;
@@ -630,6 +640,7 @@ button:disabled{opacity:.5;cursor:default}
     shake = Math.max(shake, 7);
     showPop(deer.x, deer.y - 100, '-' + dmg, '#ff8a6a', 16);
     sfx.ouch();
+    addFury(5);
     if (deer.hp <= 0) { deer.hp = 0; gameOver('deer'); }
   }
 
@@ -637,7 +648,7 @@ button:disabled{opacity:.5;cursor:default}
   const POWERS = {
     laser:  { name: 'LASER EYES',    dur: 6, color: '#ff5a4a' },
     acorn:  { name: 'ACORN BLASTER', dur: 8, color: '#d39a4a' },
-    snort:  { name: 'THUNDER SNORT', dur: 0, color: '#8fd8ff' },
+    bunny:  { name: 'KILLER BUNNY',  dur: 0, color: '#ff8a9a' },
     golden: { name: 'GOLDEN HOOVES', dur: 7, color: '#ffd34d' },
     bread:  { name: 'BREAD DECOY',   dur: 9, color: '#f2c98a' },
     poop:   { name: 'POOP CANNON',   dur: 7, color: '#b07a3a' },
@@ -671,15 +682,7 @@ button:disabled{opacity:.5;cursor:default}
     const p = POWERS[type];
     showPop(deer.x, deer.y - 130, p.name + '!', p.color, 20, 1.5);
     sfx.power();
-    if (type === 'snort') {
-      shake = 14; sfx.boom();
-      for (let i = 0; i < 3; i++) parts.push({ k: 's', x: deer.x, y: deer.y, r: 10 + i * 25, vr: 520, life: 0.5, max: 0.5 });
-      for (const g of geese) {
-        if (g.state === 'flee' || g.z > 25) continue;
-        if (Math.hypot(g.x - deer.x, g.y - deer.y) < 260) hitGoose(g, 2, Math.atan2(g.y - deer.y, g.x - deer.x), 750);
-      }
-      return;
-    }
+    if (type === 'bunny') { spawnBunny(); return; }
     if (type === 'goats') { spawnGoats(); return; }
     power = { type, t: p.dur, max: p.dur, fire: 0, hum: 0 };
     if (type === 'bread') {
@@ -697,7 +700,6 @@ button:disabled{opacity:.5;cursor:default}
       it.t += dt;
       if (Math.hypot(it.x - d.x, it.y - d.y) < 38) {
         it.used = true; activate(it.type);
-        addEstabanCharge();
       }
     }
     items = items.filter(it => !it.used && it.t < 15);
@@ -771,6 +773,7 @@ button:disabled{opacity:.5;cursor:default}
     }
     spits = spits.filter(sp => sp.life > 0);
     updateGoats(dt);
+    updateBunny(dt);
     updateEstaban(dt);
   }
 
@@ -785,10 +788,13 @@ button:disabled{opacity:.5;cursor:default}
       ctx.fillStyle = '#6b4423';
       ctx.beginPath(); ctx.ellipse(0, -2, 7.5, 4, 0, Math.PI, 0); ctx.fill();
       ctx.fillRect(-7.5, -2.5, 15, 2.5); ctx.fillRect(-1, -9, 2, 4);
-    } else if (type === 'snort') {
-      ctx.strokeStyle = '#8fd8ff'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
-      for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(-5, 0, 4 + i * 4, -0.7, 0.7); ctx.stroke(); }
-      E(ctx, -6, 0, 2.5, 2.5, '#8fd8ff');
+    } else if (type === 'bunny') {
+      for (const ex of [-3.5, 3.5]) { E(ctx, ex, -7, 2.4, 6.5, '#f7f4ee', ex * 0.05); E(ctx, ex, -7, 1.1, 4.5, '#f0a8b4', ex * 0.05); }
+      E(ctx, 0, 3, 7.5, 6.5, '#f7f4ee');
+      E(ctx, -2.6, 2, 1.5, 1.5, '#e01b1b'); E(ctx, 2.6, 2, 1.5, 1.5, '#e01b1b');
+      ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#8a2020'; ctx.lineWidth = 0.6;
+      ctx.beginPath(); ctx.moveTo(-2, 6); ctx.lineTo(-0.6, 6); ctx.lineTo(-1.3, 9.5); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0.6, 6); ctx.lineTo(2, 6); ctx.lineTo(1.3, 9.5); ctx.closePath(); ctx.fill(); ctx.stroke();
     } else if (type === 'golden') {
       ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.arc(0, 1, 7, Math.PI * 0.15, Math.PI * 0.85, true); ctx.stroke();
@@ -1129,9 +1135,21 @@ button:disabled{opacity:.5;cursor:default}
   }
 
   // ---------- Estaban, the white demon chihuahua ----------
-  function addEstabanCharge() {
-    estabanCharge++;
-    if (estabanCharge >= 3) { estabanCharge = 0; summonEstaban(); }
+  // Fury: built only by Willow's own headbutts and kicks (plus a little when she's hurt).
+  // When it's full, the player chooses the moment to call him down.
+  const FURY_MAX = 120;
+  function addFury(n) {
+    if (esta || mode !== 'play' || fury >= FURY_MAX) return;
+    fury = Math.min(FURY_MAX, fury + n);
+    if (fury >= FURY_MAX) {
+      showPop(deer.x, deer.y - 145, touchOn ? 'ESTABAN IS READY: TAP ESTABAN' : 'ESTABAN IS READY: PRESS E', '#ff6a4a', 17, 2.2);
+      sfx.growl();
+    }
+  }
+  function callEstaban() {
+    if (mode !== 'play' || esta || fury < FURY_MAX) return;
+    fury = 0;
+    summonEstaban();
   }
 
   // His name, booming down from the heavens. The main voice is a generated clip
@@ -1395,6 +1413,105 @@ button:disabled{opacity:.5;cursor:default}
     }
   }
 
+  // ---------- the killer bunny ----------
+  // A small white rabbit. It pounces on geese in long hops; one landing on a regular goose ends it.
+  function spawnBunny() {
+    const bx = clamp(deer.x - deer.face * 46, 40, W - 40), by = clamp(deer.y + 12, 120, H - 15);
+    bunny = { x: bx, y: by, z: 0, face: deer.face, t: 10, hop: 0, dur: 1, peak: 0, fx: bx, fy: by, tx: bx, ty: by, rest: 0.6, kills: 0, hunting: false };
+    for (let i = 0; i < 10; i++) parts.push({ k: 'u', x: bx + rand(-12, 12), y: by, vx: rand(-60, 60), vy: rand(-60, -10), life: 0.5, max: 0.5 });
+    showPop(bx, by - 44, 'IT LOOKS HARMLESS', '#f1e8cf', 13, 1.4);
+    sfx.bunny();
+  }
+
+  function bunnyLands(b) {
+    b.z = 0;
+    if (inPond(b.x, b.y)) splash(b.x, b.y, 0.6); else dust(b.x, b.y);
+    let hit = null, hd = 1e9;
+    for (const g of geese) {
+      if (g.state === 'flee' || g.z > 25) continue;
+      const r = 30 + (g.big ? 14 : 0) + (g.boss ? 30 : 0);
+      const dd = Math.hypot(g.x - b.x, (g.y - b.y) * 1.2);
+      if (dd < r && dd < hd) { hd = dd; hit = g; }
+    }
+    if (hit) {
+      hitGoose(hit, hit.boss ? 2 : 99, Math.atan2(hit.y - b.y, hit.x - b.x) || 0, 600);
+      feathers(hit.x, hit.y - 20, 10);
+      if (!hit.boss) b.kills++;
+      showPop(b.x, b.y - 48, ['NOM', 'CHOMP', 'GONE', 'RIP'][(Math.random() * 4) | 0], '#ff4a4a', 15);
+      sfx.chomp(); shake = Math.max(shake, 5);
+      b.rest = 0.1;
+    } else {
+      b.rest = b.hunting ? 0.06 : 0.6;
+    }
+  }
+
+  function updateBunny(dt) {
+    const b = bunny; if (!b) return;
+    b.t -= dt;
+    if (b.hop > 0) {
+      b.hop = Math.max(0, b.hop - dt);
+      const k = 1 - b.hop / b.dur;
+      b.x = b.fx + (b.tx - b.fx) * k; b.y = b.fy + (b.ty - b.fy) * k;
+      b.z = Math.sin(k * Math.PI) * b.peak;
+      if (b.hop <= 0) bunnyLands(b);
+      return;
+    }
+    if (b.t <= 0) {
+      for (let i = 0; i < 12; i++) parts.push({ k: 'u', x: b.x + rand(-10, 10), y: b.y, vx: rand(-80, 80), vy: rand(-90, -20), life: 0.6, max: 0.6 });
+      showPop(b.x, b.y - 46, b.kills ? 'THE BUNNY IS SATED (' + b.kills + ')' : 'THE BUNNY WANDERS OFF', '#ff8a9a', 13, 1.6);
+      bunny = null;
+      return;
+    }
+    b.rest -= dt;
+    if (b.rest > 0) return;
+    let tgt = null, bd = 1e9;
+    for (const g of geese) {
+      if (g.state === 'flee' || g.z > 25) continue;
+      const dd = Math.hypot(g.x - b.x, g.y - b.y);
+      if (dd < bd) { bd = dd; tgt = g; }
+    }
+    let tx, ty;
+    if (tgt) { tx = tgt.x; ty = tgt.y; }
+    else if (Math.hypot(deer.x - b.x, deer.y - b.y) > 90) { tx = deer.x - deer.face * 50; ty = deer.y + 12; }
+    else { tx = b.x + rand(-30, 30); ty = b.y + rand(-15, 15); }
+    const dx = tx - b.x, dy = ty - b.y, dist = Math.hypot(dx, dy);
+    const step = Math.min(dist, 240), k = dist > 0 ? step / dist : 0;
+    b.fx = b.x; b.fy = b.y;
+    b.tx = clamp(b.x + dx * k, 20, W - 20); b.ty = clamp(b.y + dy * k, 110, H - 10);
+    if (Math.abs(dx) > 3) b.face = dx > 0 ? 1 : -1;
+    b.dur = 0.2 + step / 1000; b.peak = 14 + step * 0.22; b.hop = b.dur;
+    b.hunting = !!tgt;
+    if (tgt) sfx.boing();
+  }
+
+  function drawBunny() {
+    const b = bunny; if (!b) return;
+    const air = b.hop > 0;
+    ctx.save(); ctx.translate(b.x, b.y);
+    E(ctx, 0, 2, Math.max(5, 13 - b.z * 0.05), 3.5, 'rgba(0,0,0,.25)');
+    ctx.translate(0, -b.z); ctx.scale(b.face * 1.2, 1.2);
+    if (air) ctx.rotate(-0.2);
+    // hind legs: tucked haunch on the ground, stretched out mid-pounce
+    if (air) E(ctx, -13, -5, 9, 3, '#e9e4dc', 0.35); else E(ctx, -6, -5, 8, 5.5, '#e9e4dc');
+    E(ctx, 0, -11, 13, 9.5, '#f7f4ee');
+    E(ctx, -12, -14, 4.5, 4.5, '#ffffff');
+    E(ctx, air ? 14 : 9, air ? -10 : -3, 3.5, 2.2, '#e9e4dc');
+    E(ctx, 11, -20, 8, 7, '#f7f4ee');
+    const ear = (x, a) => {
+      ctx.save(); ctx.translate(x, -25); ctx.rotate(a + (air ? -0.5 : 0));
+      E(ctx, 0, -9, 3, 10, '#f7f4ee'); E(ctx, 0, -9, 1.4, 7, '#f0b8c0');
+      ctx.restore();
+    };
+    ear(7, -0.3); ear(11, 0.05);
+    ctx.save(); ctx.globalAlpha = 0.45 + 0.25 * Math.sin(time * 14); E(ctx, 14, -21, 4, 4, '#ff3b2f'); ctx.restore();
+    E(ctx, 14, -21, 1.9, 1.9, '#e01b1b');
+    E(ctx, 18.5, -19, 1.4, 1.1, '#e88a9a');
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#8a2020'; ctx.lineWidth = 0.6;
+    ctx.beginPath(); ctx.moveTo(15, -16); ctx.lineTo(16.6, -16); ctx.lineTo(15.8, -12); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(17, -16.3); ctx.lineTo(18.4, -16.3); ctx.lineTo(17.7, -12.6); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
   // ---------- goat stampede ----------
   function spawnGoats() {
     const side = Math.random() < 0.5 ? -1 : 1;
@@ -1539,7 +1656,7 @@ button:disabled{opacity:.5;cursor:default}
       for (const g of geese) {
         if (g.state === 'flee' || g.z > 25 || d.hitIds.has(g.id)) continue;
         if (Math.hypot(g.x - hx, (g.y - hy) * 1.2) < 44 + (g.big ? 10 : 0)) {
-          d.hitIds.add(g.id); hitGoose(g, 1, d.aim, 380); shake = Math.max(shake, 3);
+          d.hitIds.add(g.id); hitGoose(g, 1, d.aim, 380, true); shake = Math.max(shake, 3);
         }
       }
     }
@@ -1550,7 +1667,7 @@ button:disabled{opacity:.5;cursor:default}
       for (const g of geese) {
         if (g.state === 'flee' || g.z > 25 || d.hitIds.has(g.id)) continue;
         if (Math.hypot(g.x - kx, (g.y - ky) * 1.2) < 54 + (g.big ? 10 : 0)) {
-          d.hitIds.add(g.id); hitGoose(g, 2, d.face > 0 ? Math.PI : 0, 650); shake = Math.max(shake, 9);
+          d.hitIds.add(g.id); hitGoose(g, 2, d.face > 0 ? Math.PI : 0, 650, true); shake = Math.max(shake, 9);
         }
       }
     }
@@ -1956,6 +2073,7 @@ button:disabled{opacity:.5;cursor:default}
     for (const g of geese) (g.z > 2 ? air : ground).push({ y: g.y, g });
     for (const gt of goats) ground.push({ y: gt.y, draw: () => drawGoat(gt) });
     if (esta) ground.push({ y: esta.y, draw: drawEstaban });
+    if (bunny) ground.push({ y: bunny.y, draw: drawBunny });
     ground.sort((a, b) => a.y - b.y);
     for (const e of ground) e.g ? drawGoose(e.g) : e.draw();
     air.sort((a, b) => a.y - b.y);
@@ -2073,12 +2191,16 @@ button:disabled{opacity:.5;cursor:default}
     if (ctl !== hud.ctl) { hud.ctl = ctl; $('ctlTxt').textContent = ctl + '%'; $('ctlFill').style.width = ctl + '%'; $('ctlBar').classList.toggle('low', ctl <= 30); }
     if (wave !== hud.wave) { hud.wave = wave; $('waveTxt').textContent = 'Wave ' + wave; }
     if (routed !== hud.routed) { hud.routed = routed; $('routedTxt').textContent = routed; }
-    const es = esta ? 'here' : String(estabanCharge || 0);
+    const ready = !esta && fury >= FURY_MAX;
+    const seg = Math.floor((fury || 0) / FURY_MAX * 10);
+    const es = esta ? 'here' : ready ? 'ready' + touchOn : String(seg);
     if (es !== hud.esta) {
       hud.esta = es;
       const el = $('estaTxt');
-      el.textContent = esta ? 'Estaban is here!' : 'Estaban ' + '●'.repeat(estabanCharge || 0) + '○'.repeat(3 - (estabanCharge || 0));
-      el.classList.toggle('ready', !!esta);
+      el.textContent = esta ? 'Estaban is here!' : ready ? (touchOn ? 'Estaban ready: tap him in' : 'Estaban ready: press E')
+        : 'Estaban ' + '▰'.repeat(seg) + '▱'.repeat(10 - seg);
+      el.classList.toggle('ready', !!esta || ready);
+      $('tEsta').hidden = !(ready && mode === 'play');
     }
   }
 
@@ -2108,6 +2230,7 @@ button:disabled{opacity:.5;cursor:default}
     if (mode === 'play') {
       if (k === ' ' || k === 'j') want.butt = true;
       if (k === 'k' || k === 'l') want.kick = true;
+      if (k === 'e') callEstaban();
     }
     if (k === 'p' || k === 'escape') setPaused(mode === 'play');
   });
@@ -2164,6 +2287,7 @@ button:disabled{opacity:.5;cursor:default}
     const release = () => { held.butt = false; };
     tb.addEventListener('pointerup', release); tb.addEventListener('pointercancel', release); tb.addEventListener('lostpointercapture', release);
     $('tKick').addEventListener('pointerdown', e => { e.preventDefault(); audio(); want.kick = true; });
+    $('tEsta').addEventListener('pointerdown', e => { e.preventDefault(); audio(); callEstaban(); });
   }
   if (coarse) enableTouch();
   addEventListener('touchstart', enableTouch, { once: true, passive: true });
