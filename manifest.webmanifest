@@ -1,0 +1,19 @@
+{
+  "name": "Willow's Revenge",
+  "short_name": "Willow's Revenge",
+  "description": "Defend your pond from Canada geese as Willow, a doe with a broken leg and a white demon chihuahua on call.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#141d16",
+  "theme_color": "#141d16",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

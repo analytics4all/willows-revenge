@@ -4,6 +4,10 @@
 <title>Willow's Revenge</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#141d16">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One+SC&family=Work+Sans:wght@400;600;700&display=swap">
@@ -156,6 +160,7 @@ button:disabled{opacity:.5;cursor:default}
   <header>
     <h1>Willow's <span class="amp">Revenge</span></h1>
     <div class="tools">
+      <button id="installBtn" type="button" hidden>Install app</button>
       <button id="muteBtn" type="button">Sound: on</button>
       <button id="boardBtn" type="button">Leaderboard</button>
       <button id="pauseBtn" type="button">Pause</button>
@@ -2292,6 +2297,31 @@ button:disabled{opacity:.5;cursor:default}
   if (coarse) enableTouch();
   addEventListener('touchstart', enableTouch, { once: true, passive: true });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { keys.clear(); setPaused(true); } });
+
+  // ---------- installable app ----------
+  // Offline support, an "Install app" button when the browser offers it, and in the installed app
+  // Android's back button pauses the game instead of closing it.
+  const servedFromWeb = /^https?:$/.test(location.protocol) && !window.claude;
+  if (servedFromWeb && 'serviceWorker' in navigator) {
+    addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+  }
+  let installPrompt = null;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; $('installBtn').hidden = false; });
+  addEventListener('appinstalled', () => { installPrompt = null; $('installBtn').hidden = true; });
+  $('installBtn').addEventListener('click', async () => {
+    if (!installPrompt) return;
+    const p = installPrompt; installPrompt = null;
+    try { p.prompt(); await p.userChoice; } catch (e) {}
+    $('installBtn').hidden = true;
+  });
+  let installed = false;
+  try { installed = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches; } catch (e) {}
+  if (installed) {
+    history.pushState({ willow: 1 }, '');
+    addEventListener('popstate', () => {
+      if (mode === 'play') { setPaused(true); history.pushState({ willow: 1 }, ''); }
+    });
+  }
 
   // ---------- leaderboard ----------
   // Shared board: one document per player at scores/<their id>, holding their best run.
