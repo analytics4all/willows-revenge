@@ -17,6 +17,10 @@ Grab the glowing orbs for power-ups: Laser Eyes, Acorn Blaster, Poop Cannon, Goa
 
 Every third wave is a boss fight: a Giant Goose, a Llama, a Donkey and an Emu. They come back tougher after that.
 
+Pick up two power-ups and Estaban, the white demon chihuahua, comes to the rescue.
+
+High scores save to a top-10 list on your own device. (The Claude-hosted version also has a shared leaderboard.)
+
 On a phone, turn it sideways for the best view.
 
 The whole game is one file, `index.html`, with no build step.
