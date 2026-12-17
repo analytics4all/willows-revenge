@@ -13,6 +13,8 @@ Willow is a doe with a broken front leg, and the Canada geese want her pond. Dri
 | Kick behind | K or L | Kick button |
 | Pause | P or Esc | Pause button |
 
+Grab the glowing orbs for power-ups: Laser Eyes, Acorn Blaster, Thunder Snort, Golden Hooves and Bread Decoy.
+
 On a phone, turn it sideways for the best view.
 
 The whole game is one file, `index.html`, with no build step.
