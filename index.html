@@ -316,6 +316,7 @@ button:disabled{opacity:.5;cursor:default}
       } catch (e) { ac = null; }
     }
     if (ac && ac.state === 'suspended') ac.resume();
+    loadVoice();
   }
   function tone(type, f0, f1, dur, vol, delay = 0, dest) {
     if (!ac || muted) return;
@@ -579,7 +580,7 @@ button:disabled{opacity:.5;cursor:default}
     $('overCard').hidden = false;
     prepSave();
     stopTheme();
-    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+    stopVoice();
     sfx.lose();
     setTimeout(() => { if (mode === 'over') $('againBtn').focus(); }, 50);
   }
@@ -1133,9 +1134,49 @@ button:disabled{opacity:.5;cursor:default}
     if (estabanCharge >= 3) { estabanCharge = 0; summonEstaban(); }
   }
 
-  // his name, booming down from the heavens: a deep, slowed voice and two echoes
+  // His name, booming down from the heavens. The main voice is a generated clip
+  // (estaban-voice.wav, sitting next to this page); the browser's own voice is
+  // the fallback when the clip can't load, e.g. when the page is opened as a file.
+  let voiceBuf = null, voiceLoading = false, voiceSrc = null;
+  function loadVoice() {
+    if (!ac || voiceBuf || voiceLoading) return;
+    voiceLoading = true;
+    fetch('estaban-voice.wav')
+      .then(r => (r.ok ? r.arrayBuffer() : null))
+      .then(ab => (ab ? new Promise((res, rej) => ac.decodeAudioData(ab, res, rej)) : null))
+      .then(buf => { voiceBuf = buf; })
+      .catch(() => {});
+  }
+  function stopVoice() {
+    try { if (voiceSrc) voiceSrc.stop(); } catch (e) {}
+    voiceSrc = null;
+    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+  }
+  // quiet the rest of the game while he speaks
+  function duckFor(seconds) {
+    if (!ac || !master) return;
+    const now = ac.currentTime;
+    master.gain.cancelScheduledValues(now);
+    master.gain.setValueAtTime(master.gain.value, now);
+    master.gain.setTargetAtTime(0.12, now + 0.3, 0.08);
+    master.gain.setTargetAtTime(0.5, now + seconds, 0.4);
+  }
   function zeusShout() {
     if (muted) return;
+    if (ac && voiceBuf) {
+      stopVoice();
+      const src = ac.createBufferSource(); src.buffer = voiceBuf;
+      const boost = ac.createGain(); boost.gain.value = 1.8;
+      const comp = ac.createDynamicsCompressor();
+      comp.threshold.value = -14; comp.knee.value = 6; comp.ratio.value = 8;
+      comp.attack.value = 0.003; comp.release.value = 0.25;
+      src.connect(boost); boost.connect(comp); comp.connect(ac.destination);
+      src.start(ac.currentTime + 0.25);
+      voiceSrc = src;
+      src.onended = () => { if (voiceSrc === src) voiceSrc = null; try { comp.disconnect(); } catch (e) {} };
+      duckFor(4.0);
+      return;
+    }
     try {
       const ss = window.speechSynthesis;
       if (!ss || typeof SpeechSynthesisUtterance === 'undefined') return;
@@ -1153,11 +1194,7 @@ button:disabled{opacity:.5;cursor:default}
       // the browser voice can't be made louder directly, so the game quiets
       // everything else for a moment and a sub-bass rumble rides under it
       if (ac && master) {
-        const now = ac.currentTime;
-        master.gain.cancelScheduledValues(now);
-        master.gain.setValueAtTime(master.gain.value, now);
-        master.gain.setTargetAtTime(0.12, now + 0.35, 0.08);
-        master.gain.setTargetAtTime(0.5, now + 3.2, 0.3);
+        duckFor(3.2);
         const rumble = ac.createGain(); rumble.gain.value = 0.7; rumble.connect(ac.destination);
         tone('sine', 44, 32, 3.0, 0.9, 0.25, rumble);
         tone('sawtooth', 55, 41, 2.6, 0.12, 0.25, rumble);
@@ -2083,7 +2120,7 @@ button:disabled{opacity:.5;cursor:default}
   $('pauseBtn').addEventListener('click', () => setPaused(mode === 'play'));
   $('muteBtn').addEventListener('click', () => {
     muted = !muted;
-    if (muted) { try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {} } $('muteBtn').textContent = 'Sound: ' + (muted ? 'off' : 'on'); audio(); });
+    if (muted) stopVoice(); $('muteBtn').textContent = 'Sound: ' + (muted ? 'off' : 'on'); audio(); });
 
   // touch controls
   let coarse = false;
