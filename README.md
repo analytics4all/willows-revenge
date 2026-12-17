@@ -17,7 +17,7 @@ Grab the glowing orbs for power-ups: Laser Eyes, Acorn Blaster, Poop Cannon, Goa
 
 Every third wave is a boss fight: a Giant Goose, a Llama, a Donkey and an Emu. They come back tougher after that.
 
-Pick up two power-ups and Estaban, the white demon chihuahua, comes to the rescue.
+Power-ups, routed geese and beaten bosses summon Estaban, the white demon chihuahua, who descends from the heavens with his own theme song.
 
 High scores save to a top-10 list on your own device. (The Claude-hosted version also has a shared leaderboard.)
 
