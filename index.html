@@ -159,7 +159,7 @@ kbd{font:600 11px/1 var(--body);background:#0f1610;border:1px solid var(--line);
       <div class="card">
         <h2>The geese want your pond.</h2>
         <p>You are Willow, a doe with a broken front leg and one pond. Flocks of Canada geese keep landing on it. Every goose on the water drains your hold on the pond. Drive them off before they take it, and don't let them peck you into the reeds.</p>
-        <p>Grab the glowing orbs for power-ups: laser eyes, an acorn blaster, a thunder snort, golden hooves and a bread decoy.</p>
+        <p>Grab the glowing orbs for power-ups: laser eyes, an acorn blaster, a poop cannon, a goat stampede and more. Every third wave a boss shows up: a giant goose, a llama, a donkey and an emu.</p>
         <div class="keys">
           <span><kbd>WASD</kbd> <kbd>Arrows</kbd></span><span>Hobble around</span>
           <span><kbd>Space</kbd> <kbd>J</kbd></span><span>Headbutt, aimed where you're moving</span>
@@ -215,7 +215,7 @@ kbd{font:600 11px/1 var(--body);background:#0f1610;border:1px solid var(--line);
     <span>Geese on the water drain the pond meter.</span>
     <span>Standing near the pond slowly wins it back.</span>
     <span>Fallen apples heal you. Glowing orbs give power-ups.</span>
-    <span>Every fourth wave brings a gander.</span>
+    <span>Every third wave brings a boss.</span>
   </div>
 </div>
 
@@ -302,6 +302,12 @@ kbd{font:600 11px/1 var(--body);background:#0f1610;border:1px solid var(--line);
     ouch() { tone('triangle', 640, 260, 0.22, 0.3); },
     chomp() { tone('square', 700, 500, 0.05, 0.12); tone('square', 650, 450, 0.05, 0.12, 0.09); },
     splash() { noise(0.25, 0.25, 900); },
+    bossIntro() { tone('sawtooth', 110, 55, 0.8, 0.3); tone('square', 220, 210, 0.25, 0.12, 0.35); tone('square', 165, 160, 0.4, 0.12, 0.6); },
+    spit() { noise(0.12, 0.3, 3000, 'highpass'); tone('sine', 700, 250, 0.12, 0.15); },
+    bray() { tone('sawtooth', 620, 820, 0.22, 0.3, 0, honkBus); tone('sawtooth', 360, 240, 0.32, 0.3, 0.26, honkBus); },
+    drum() { [0, 0.18, 0.36].forEach(t => tone('sine', 85, 55, 0.16, 0.5, t)); },
+    pfft() { noise(0.12, 0.35, 350); tone('sine', 95, 45, 0.12, 0.3); },
+    bleat() { tone('sawtooth', 560, 500, 0.12, 0.2, 0, honkBus); tone('sawtooth', 540, 480, 0.12, 0.2, 0.12, honkBus); tone('sawtooth', 520, 430, 0.2, 0.2, 0.24, honkBus); },
     power() { [660, 880, 1320].forEach((f, i) => tone('square', f, f, 0.08, 0.12, i * 0.06)); },
     boom() { tone('sine', 120, 30, 0.5, 0.9); noise(0.4, 0.5, 400); },
     laser() { tone('sawtooth', 1400, 1250, 0.16, 0.04); },
@@ -390,7 +396,7 @@ kbd{font:600 11px/1 var(--body);background:#0f1610;border:1px solid var(--line);
 
   // ---------- state ----------
   let mode = 'title';
-  let deer, geese, parts, pops, apples, items, shots, power, decoy, powerT;
+  let deer, geese, parts, pops, apples, items, shots, power, decoy, powerT, goats, spits, bossPending, bossT, bossCycle;
   let control, routed, wave, waveState, waveTimer, toSpawn, gandersLeft, spawnT, appleT, banner, shake, time = 0, gid = 0;
   const keys = new Set();
   const want = { butt: false, kick: false };
@@ -427,6 +433,7 @@ kbd{font:600 11px/1 var(--body);background:#0f1610;border:1px solid var(--line);
       buttT: 0, buttCd: 0, kickT: 0, kickCd: 0, hb: 0, inWater: false, hitIds: new Set(), wasWater: false };
     geese = []; parts = []; pops = []; apples = [];
     items = []; shots = []; power = null; decoy = null; powerT = rand(8, 11);
+    goats = []; spits = []; bossPending = null; bossT = 0; bossCycle = 0;
     control = 100; routed = 0; wave = 0; waveState = 'between'; waveTimer = 1.0;
     toSpawn = 0; gandersLeft = 0; spawnT = 0; appleT = rand(14, 20); banner = null; shake = 0;
   }
@@ -472,7 +479,18 @@ kbd{font:600 11px/1 var(--body);background:#0f1610;border:1px solid var(--line);
     gandersLeft = wave % 4 === 0 ? wave / 4 : 0;
     spawnT = 0.3;
     waveState = 'active';
-    banner = { text: 'WAVE ' + wave, sub: (toSpawn + gandersLeft) + ' geese inbound', t: 2.2 };
+    bossPending = null;
+    if (wave % 3 === 0) {
+      const idx = wave / 3 - 1;
+      bossPending = BOSS_ORDER[idx % BOSS_ORDER.length];
+      bossCycle = Math.floor(idx / BOSS_ORDER.length);
+      bossT = 2.2;
+      toSpawn = Math.ceil(toSpawn * 0.4);
+      gandersLeft = 0;
+      banner = { text: 'BOSS: ' + BOSS_INFO[bossPending].name.replace('THE ', ''), sub: BOSS_INFO[bossPending].sub, t: 3 };
+    } else {
+      banner = { text: 'WAVE ' + wave, sub: (toSpawn + gandersLeft) + ' geese inbound', t: 2.2 };
+    }
   }
 
   function start() {
@@ -519,6 +537,7 @@ kbd{font:600 11px/1 var(--body);background:#0f1610;border:1px solid var(--line);
 
   // ---------- combat ----------
   function hitGoose(g, dmg, ang, force) {
+    if (g.boss) { hitBoss(g, dmg, ang, force); return; }
     g.hp -= dmg;
     g.kbx = Math.cos(ang) * force; g.kby = Math.sin(ang) * force * 0.7;
     g.stun = 0.45;
@@ -551,7 +570,9 @@ kbd{font:600 11px/1 var(--body);background:#0f1610;border:1px solid var(--line);
     acorn:  { name: 'ACORN BLASTER', dur: 8, color: '#d39a4a' },
     snort:  { name: 'THUNDER SNORT', dur: 0, color: '#8fd8ff' },
     golden: { name: 'GOLDEN HOOVES', dur: 7, color: '#ffd34d' },
-    bread:  { name: 'BREAD DECOY',   dur: 9, color: '#f2c98a' }
+    bread:  { name: 'BREAD DECOY',   dur: 9, color: '#f2c98a' },
+    poop:   { name: 'POOP CANNON',   dur: 7, color: '#b07a3a' },
+    goats:  { name: 'GOAT STAMPEDE', dur: 0, color: '#ece6d4' }
   };
   const POWER_TYPES = Object.keys(POWERS);
 
@@ -590,6 +611,7 @@ kbd{font:600 11px/1 var(--body);background:#0f1610;border:1px solid var(--line);
       }
       return;
     }
+    if (type === 'goats') { spawnGoats(); return; }
     power = { type, t: p.dur, max: p.dur, fire: 0, hum: 0 };
     if (type === 'bread') {
       let bx = deer.x + deer.face * 30, by = clamp(deer.y + 10, 130, H - 20);
@@ -631,6 +653,19 @@ kbd{font:600 11px/1 var(--body);background:#0f1610;border:1px solid var(--line);
           shots.push({ x: d.x + Math.cos(a) * 30, y: d.y + Math.sin(a) * 20, vx: Math.cos(a) * 560, vy: Math.sin(a) * 560, life: 0.9, rot: 0 });
           sfx.pew();
         }
+      } else if (power.type === 'poop') {
+        // she turns her rear toward the nearest goose and lets fly
+        power.fire -= dt;
+        const t = nearestGoose(460);
+        if (t && Math.abs(t.x - d.x) > 6) d.face = t.x > d.x ? -1 : 1;
+        if (power.fire <= 0) {
+          power.fire = 0.18;
+          const bx = d.x - d.face * 38, by = d.y;
+          const a = t ? Math.atan2(t.y - by, t.x - bx) : (d.face > 0 ? Math.PI : 0);
+          shots.push({ kind: 'poop', x: bx, y: by, vx: Math.cos(a) * 520, vy: Math.sin(a) * 520, life: 0.9, rot: 0 });
+          for (let i = 0; i < 2; i++) parts.push({ k: 'b', x: bx, y: by - 50, vx: rand(-40, 40) - d.face * 40, vy: rand(-60, 0), life: 0.4, max: 0.4 });
+          sfx.pfft();
+        }
       } else if (power.type === 'golden') {
         for (const g of geese) {
           g.goldCd = (g.goldCd || 0) - dt;
@@ -645,10 +680,25 @@ kbd{font:600 11px/1 var(--body);background:#0f1610;border:1px solid var(--line);
       sh.x += sh.vx * dt; sh.y += sh.vy * dt; sh.life -= dt; sh.rot += dt * 20;
       for (const g of geese) {
         if (g.state === 'flee' || g.z > 40) continue;
-        if (Math.hypot(g.x - sh.x, (g.y - sh.y) * 1.2) < 20 + (g.big ? 8 : 0)) { hitGoose(g, 1, Math.atan2(sh.vy, sh.vx), 240); sh.life = 0; break; }
+        if (Math.hypot(g.x - sh.x, (g.y - sh.y) * 1.2) < 20 + (g.big ? 8 : 0)) { hitGoose(g, 1, Math.atan2(sh.vy, sh.vx), 240); sh.life = 0;
+          if (sh.kind === 'poop') {
+            for (let i = 0; i < 7; i++) parts.push({ k: 'b', x: g.x, y: g.y - 25, vx: rand(-110, 110), vy: rand(-150, -30), life: 0.5, max: 0.5 });
+            if (Math.random() < 0.3) showPop(g.x, g.y - 55, 'SPLAT', '#c8925a', 13);
+          }
+          break; }
       }
     }
     shots = shots.filter(sh => sh.life > 0);
+
+    for (const sp of spits) {
+      sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.life -= dt;
+      if (Math.hypot(sp.x - d.x, (sp.y - d.y) * 1.2) < 30) {
+        hurtDeer(sp.dmg, Math.atan2(sp.vy, sp.vx)); sp.life = 0;
+        for (let i = 0; i < 6; i++) parts.push({ k: 'd', x: sp.x, y: sp.y - 50, vx: rand(-80, 80), vy: rand(-120, -20), life: 0.4, max: 0.4 });
+      }
+    }
+    spits = spits.filter(sp => sp.life > 0);
+    updateGoats(dt);
   }
 
   function drawIcon(type, x, y, sc) {
@@ -670,6 +720,16 @@ kbd{font:600 11px/1 var(--body);background:#0f1610;border:1px solid var(--line);
       ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.arc(0, 1, 7, Math.PI * 0.15, Math.PI * 0.85, true); ctx.stroke();
       E(ctx, -5, -3, 1, 1, '#7a5a10'); E(ctx, 5, -3, 1, 1, '#7a5a10');
+    } else if (type === 'poop') {
+      E(ctx, 0, 5, 9, 3.8, '#7a4a22'); E(ctx, 0, 1, 7, 3.4, '#8a5628'); E(ctx, 0, -3, 5, 3, '#7a4a22');
+      ctx.fillStyle = '#8a5628'; ctx.beginPath(); ctx.moveTo(-2, -5); ctx.quadraticCurveTo(1, -10, 3, -8); ctx.lineTo(2, -4); ctx.closePath(); ctx.fill();
+      E(ctx, -2.5, 0, 1.4, 1.4, '#ffffff'); E(ctx, 2.5, 0, 1.4, 1.4, '#ffffff');
+    } else if (type === 'goats') {
+      ctx.strokeStyle = '#8a7a62'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-3, -5); ctx.quadraticCurveTo(-8, -12, -11, -7); ctx.moveTo(3, -5); ctx.quadraticCurveTo(8, -12, 11, -7); ctx.stroke();
+      E(ctx, 0, 1, 6.5, 7.5, '#f2efe6'); E(ctx, -7, -1, 3.5, 1.6, '#e2dccc', 0.3); E(ctx, 7, -1, 3.5, 1.6, '#e2dccc', -0.3);
+      E(ctx, -2.5, -1, 1.4, 1.1, '#e7b931'); E(ctx, 2.5, -1, 1.4, 1.1, '#e7b931');
+      ctx.fillStyle = '#d8d0bf'; ctx.beginPath(); ctx.moveTo(-2, 7); ctx.lineTo(2, 7); ctx.lineTo(0, 12); ctx.closePath(); ctx.fill();
     } else if (type === 'bread') {
       E(ctx, 0, 1, 9, 6, '#c98d45'); E(ctx, 0, -1, 8, 4.5, '#f0c787');
       ctx.strokeStyle = '#a8743a'; ctx.lineWidth = 1.2;
@@ -700,7 +760,15 @@ kbd{font:600 11px/1 var(--body);background:#0f1610;border:1px solid var(--line);
     const d = deer;
     for (const sh of shots) {
       E(ctx, sh.x, sh.y, 4, 1.5, 'rgba(0,0,0,.2)');
-      ctx.save(); ctx.translate(sh.x, sh.y - 40); ctx.rotate(sh.rot); drawIcon('acorn', 0, 0, 0.8); ctx.restore();
+      if (sh.kind === 'poop') {
+        E(ctx, sh.x, sh.y - 46, 5.5, 4.5, '#6b4423'); E(ctx, sh.x - 1.5, sh.y - 48, 1.8, 1.3, 'rgba(255,255,255,.3)');
+      } else {
+        ctx.save(); ctx.translate(sh.x, sh.y - 40); ctx.rotate(sh.rot); drawIcon('acorn', 0, 0, 0.8); ctx.restore();
+      }
+    }
+    for (const sp of spits) {
+      E(ctx, sp.x, sp.y, 5, 2, 'rgba(0,0,0,.2)');
+      E(ctx, sp.x, sp.y - 50, 6.5, 5, '#d8ecb8'); E(ctx, sp.x - 1.5, sp.y - 52, 2, 1.6, '#ffffff');
     }
     if (!power) return;
     const p = POWERS[power.type];
@@ -724,6 +792,348 @@ kbd{font:600 11px/1 var(--body);background:#0f1610;border:1px solid var(--line);
     ctx.textAlign = 'center'; ctx.font = '700 11px "Work Sans", sans-serif';
     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(20,25,18,.85)';
     ctx.strokeText(p.name, x, y - 4); ctx.fillStyle = p.color; ctx.fillText(p.name, x, y - 4);
+  }
+
+  // ---------- bosses ----------
+  const BOSS_INFO = {
+    goose:  { name: 'GIANT GOOSE', sub: 'Big as a pickup truck and twice as loud', hp: 24 },
+    llama:  { name: 'THE LLAMA',   sub: 'Keep moving. It spits.', hp: 22 },
+    donkey: { name: 'THE DONKEY',  sub: 'Never stand behind it', hp: 28 },
+    emu:    { name: 'THE EMU',     sub: 'Fast, rude, and drumming', hp: 20 }
+  };
+  const BOSS_ORDER = ['goose', 'llama', 'donkey', 'emu'];
+
+  function spawnBoss(type, cycle) {
+    const m = 1 + cycle * 0.5;
+    const side = Math.random() < 0.5 ? -1 : 1;
+    let g;
+    if (type === 'goose') {
+      const p = pondPoint(0.3);
+      g = makeGoose(side < 0 ? -140 : W + 140, rand(160, 440), true, p.x, p.y);
+      g.scale = 2.6; g.z = 110;
+    } else {
+      g = makeGoose(side < 0 ? -90 : W + 90, rand(220, 480), true, side < 0 ? 170 : W - 170, rand(200, 480));
+      g.z = 0; g.state = 'enter';
+    }
+    g.boss = type; g.hp = g.max = Math.round(BOSS_INFO[type].hp * m); g.mult = m; g.act = 0; g.flash = 0;
+    geese.push(g);
+    sfx.bossIntro(); shake = 8;
+  }
+
+  function hitBoss(g, dmg, ang, force) {
+    if (g.state === 'flee') return;
+    g.hp -= dmg; g.flash = 0.12;
+    g.kbx = Math.cos(ang) * force * 0.2; g.kby = Math.sin(ang) * force * 0.15;
+    if (g.boss === 'goose') feathers(g.x, g.y - 40, 3 + dmg * 2);
+    else for (let i = 0; i < 3 + dmg * 2; i++) parts.push({ k: 'u', x: g.x + rand(-20, 20), y: g.y - rand(20, 70), vx: rand(-80, 80), vy: rand(-120, -20), life: 0.5, max: 0.5 });
+    sfx.hit();
+    if (g.hp <= 0) {
+      g.hp = 0; g.state = 'flee';
+      g.ang = Math.atan2(g.y - deer.y, g.x - deer.x);
+      if (Math.abs(Math.cos(g.ang)) < 0.3) g.ang = g.x < W / 2 ? Math.PI : 0;
+      routed += 5;
+      banner = { text: BOSS_INFO[g.boss].name.replace('THE ', '') + ' BEATEN', sub: '+5 routed. It dropped two power-ups.', t: 2.6 };
+      dropItem(g.x - 34, g.y); dropItem(g.x + 34, g.y);
+      sfx.win(); shake = 12;
+    }
+  }
+
+  // shared windup -> charge -> recover, used by the goose, llama and emu
+  function bossAttackStep(g, dt, dd, ang, speed, reach, dmg, next) {
+    if (g.state === 'windup') {
+      if (Math.abs(deer.x - g.x) > 4) g.face = deer.x > g.x ? 1 : -1;
+      if (g.t <= 0) { g.state = 'charge'; g.t = 0.5; g.ang = ang; }
+      return true;
+    }
+    if (g.state === 'charge') {
+      g.x += Math.cos(g.ang) * speed * dt; g.y += Math.sin(g.ang) * speed * 0.8 * dt;
+      g.face = Math.cos(g.ang) >= 0 ? 1 : -1;
+      if (dd < reach) { hurtDeer(dmg, g.ang); g.state = 'recover'; g.t = 0.8; }
+      else if (g.t <= 0) { g.state = 'recover'; g.t = 0.7; }
+      return true;
+    }
+    if (g.state === 'recover') {
+      if (g.t <= 0) { g.state = next; g.t = rand(1.2, 2); g.act++; }
+      return true;
+    }
+    return false;
+  }
+
+  function updateBoss(g, dt) {
+    const d = deer, m = g.mult;
+    g.flash = Math.max(0, g.flash - dt);
+    g.t -= dt; g.walk += dt * 10;
+    const dd = Math.hypot(d.x - g.x, d.y - g.y);
+    const ang = Math.atan2(d.y - g.y, d.x - g.x);
+    const faceDeer = () => { if (Math.abs(d.x - g.x) > 4) g.face = d.x > g.x ? 1 : -1; };
+    if (g.state === 'flee') {
+      g.x += Math.cos(g.ang) * 320 * dt; g.y += Math.sin(g.ang) * 120 * dt;
+      g.face = Math.cos(g.ang) >= 0 ? 1 : -1;
+      if (g.boss === 'goose') g.z = Math.min(160, g.z + 90 * dt);
+      return;
+    }
+    if (mode !== 'play') return;
+    if (g.state === 'enter') {
+      if (moveToward(g, g.tx, g.ty, 150, dt) < 6) { g.state = { llama: 'stalk', donkey: 'approach', emu: 'run' }[g.boss]; g.t = 1; }
+      return;
+    }
+    const wet = inPond(g.x, g.y);
+    if (g.boss === 'goose') {
+      if (g.state === 'fly') {
+        const dist = moveToward(g, g.tx, g.ty, 190, dt);
+        g.z = Math.min(110, dist * 0.32);
+        if (dist < 4) { g.z = 0; g.state = 'swim'; g.t = 1.5; splash(g.x, g.y, 3); sfx.splash(); shake = 8; }
+        return;
+      }
+      if (bossAttackStep(g, dt, dd, ang, 430, 62, Math.round(16 * m), 'swim')) {}
+      else if (g.state === 'swim') {
+        if (!g.wx || Math.hypot(g.wx - g.x, g.wy - g.y) < 6) { const p = pondPoint(0.6); g.wx = p.x; g.wy = p.y; }
+        moveToward(g, g.wx, g.wy, wet ? 40 : 90, dt);
+        if (g.t <= 0) {
+          g.act++;
+          if (g.act % 3 === 0) { g.state = 'summon'; g.t = 1; showPop(g.x, g.y - 130, 'CALLS FOR BACKUP', '#ffd27a', 15, 1.4); sfx.honk(true); }
+          else { g.state = 'walk'; g.t = 6; }
+        }
+      } else if (g.state === 'summon') {
+        if (g.t <= 0) {
+          for (let i = 0; i < 2 + Math.floor(m); i++) {
+            const s2 = pondPoint(0.75);
+            geese.push(makeGoose(Math.random() < 0.5 ? -60 : W + 60, rand(140, H - 60), false, s2.x, s2.y));
+          }
+          g.state = 'swim'; g.t = rand(2, 3);
+        }
+      } else if (g.state === 'walk') {
+        moveToward(g, d.x, d.y, (wet ? 55 : 90) * Math.min(1.5, m), dt);
+        if (dd < 140) { g.state = 'windup'; g.t = 0.8; showPop(g.x, g.y - 140, 'HOOOONK!', '#ffd27a', 22, 1.2); sfx.honk(true); }
+        else if (g.t <= 0) { g.state = 'swim'; g.t = 2; }
+      }
+    } else if (g.boss === 'llama') {
+      if (bossAttackStep(g, dt, dd, ang, 380, 54, Math.round(13 * m), 'stalk')) {}
+      else if (g.state === 'stalk') {
+        let tx, ty;
+        if (dd < 190) { tx = g.x - Math.cos(ang) * 100; ty = g.y - Math.sin(ang) * 100; }
+        else if (dd > 300) { tx = d.x; ty = d.y; }
+        else { tx = g.x + Math.cos(ang + Math.PI / 2) * 80; ty = g.y + Math.sin(ang + Math.PI / 2) * 80; }
+        moveToward(g, clamp(tx, 40, W - 40), clamp(ty, 110, H - 15), 95 * Math.min(1.4, m), dt);
+        faceDeer();
+        if (g.t <= 0) {
+          g.act++;
+          if (g.act % 4 === 0 && dd < 320) { g.state = 'windup'; g.t = 0.6; showPop(g.x, g.y - 150, 'HMMMM', '#efe3cc', 16); }
+          else { g.state = 'spitwind'; g.t = 0.45; showPop(g.x, g.y - 150, 'PTOOEY', '#cfe8a8', 16); }
+        }
+      } else if (g.state === 'spitwind') {
+        faceDeer();
+        if (g.t <= 0) {
+          const n = m > 1 ? 3 : 1;
+          for (let i = 0; i < n; i++) {
+            const a = ang + (i - (n - 1) / 2) * 0.25;
+            spits.push({ x: g.x + g.face * 40, y: g.y, vx: Math.cos(a) * 380, vy: Math.sin(a) * 380, life: 1.4, dmg: Math.round(9 * m) });
+          }
+          sfx.spit(); g.state = 'stalk'; g.t = rand(1.1, 1.7) / Math.min(1.4, m);
+        }
+      }
+    } else if (g.boss === 'donkey') {
+      if (g.state === 'approach') {
+        moveToward(g, d.x, d.y, (wet ? 60 : 105) * Math.min(1.4, m), dt);
+        if (g.act % 3 === 2 && dd < 260) { g.state = 'bray'; g.t = 0.8; showPop(g.x, g.y - 140, 'HEEE-HAWWW!', '#f1e8cf', 20, 1.2); sfx.bray(); }
+        else if (dd < 95) { g.state = 'turn'; g.face = d.x > g.x ? -1 : 1; g.t = 0.5; showPop(g.x, g.y - 130, 'HEE-HAW!', '#f1e8cf', 16); sfx.bray(); }
+      } else if (g.state === 'turn') {
+        if (g.t <= 0) { g.state = 'buck'; g.t = 0.35; g.hit = false; }
+      } else if (g.state === 'buck') {
+        if (!g.hit && g.t < 0.2) {
+          g.hit = true; shake = Math.max(shake, 6); sfx.kick();
+          const kx = g.x - g.face * 60;
+          if (Math.hypot(d.x - kx, (d.y - g.y) * 1.2) < 80) hurtDeer(Math.round(16 * m), g.face > 0 ? Math.PI : 0);
+        }
+        if (g.t <= 0) { g.state = 'recover'; g.t = 0.7; }
+      } else if (g.state === 'bray') {
+        faceDeer();
+        if (g.t <= 0) {
+          for (let i = 0; i < 3; i++) parts.push({ k: 's', x: g.x, y: g.y, r: 10 + i * 25, vr: 420, life: 0.5, max: 0.5 });
+          shake = Math.max(shake, 10);
+          if (dd < 210) hurtDeer(Math.round(8 * m), ang);
+          g.state = 'recover'; g.t = 0.8;
+        }
+      } else if (g.state === 'recover') {
+        if (g.t <= 0) { g.state = 'approach'; g.act++; }
+      }
+    } else if (g.boss === 'emu') {
+      if (bossAttackStep(g, dt, dd, ang, 540, 52, Math.round(12 * m), 'run')) {}
+      else if (g.state === 'run') {
+        if (!g.wx || Math.hypot(g.wx - g.x, g.wy - g.y) < 10) {
+          do { g.wx = rand(80, W - 80); g.wy = rand(140, H - 30); } while (inPond(g.wx, g.wy, 20));
+        }
+        moveToward(g, g.wx, g.wy, (wet ? 140 : 280) * Math.min(1.3, m), dt);
+        g.walk += dt * 10;
+        if (g.t <= 0) {
+          if (dd < 380) { g.state = 'windup'; g.t = 0.35; showPop(g.x, g.y - 140, 'BOOM BOOM', '#9fc3dd', 16); sfx.drum(); }
+          else g.t = 0.5;
+        }
+      }
+    }
+    g.x = clamp(g.x, 30, W - 30); g.y = clamp(g.y, 108, H - 10);
+  }
+
+  function drawBeast(g) {
+    const moving = ['stalk', 'approach', 'run', 'charge', 'flee', 'enter'].includes(g.state);
+    const sw = moving ? Math.sin(g.walk * (g.boss === 'emu' ? 1.6 : 1.2)) * 0.5 : 0;
+    ctx.save(); ctx.translate(g.x, g.y);
+    E(ctx, 0, 2, g.boss === 'donkey' ? 44 : 38, 9, 'rgba(0,0,0,.28)');
+    if (inPond(g.x, g.y)) { ctx.beginPath(); ctx.rect(-120, -260, 240, 238); ctx.clip(); }
+    if (g.flash > 0) ctx.globalAlpha = 0.55;
+    ctx.scale(g.face, 1);
+    const L = (x, y, a, len, col, w) => {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, len - 3); ctx.stroke();
+      ctx.fillStyle = '#1e1a16'; ctx.fillRect(-w / 2 - 0.5, len - 4, w + 1, 4);
+      ctx.restore();
+    };
+    if (g.boss === 'llama') {
+      const wool = '#efe3cc', shade = '#d9c9a8';
+      L(-20, -46, -sw, 46, shade, 6); L(18, -46, sw, 46, shade, 6);
+      E(ctx, -36, -64, 7, 10, wool, -0.4);
+      E(ctx, 0, -60, 36, 20, wool);
+      for (let i = 0; i < 6; i++) E(ctx, -26 + i * 10, -76 + (i % 2) * 3, 8, 6, '#f7eedd');
+      ctx.fillStyle = '#c8413a'; ctx.fillRect(-14, -80, 30, 24);
+      ctx.fillStyle = '#2e8b8b'; ctx.fillRect(-14, -74, 30, 4); ctx.fillRect(-14, -64, 30, 4);
+      ctx.fillStyle = '#f1c94a'; ctx.fillRect(-14, -69, 30, 2);
+      L(-26, -46, sw, 46, wool, 6.5); L(24, -46, -sw, 46, wool, 6.5);
+      const spit = g.state === 'spitwind' ? 1 : 0;
+      ctx.fillStyle = wool;
+      ctx.beginPath(); ctx.moveTo(18, -72); ctx.lineTo(36, -74); ctx.lineTo(44, -122); ctx.lineTo(28, -124); ctx.closePath(); ctx.fill();
+      ctx.save(); ctx.translate(38, -128); ctx.rotate(-0.15 - spit * 0.35);
+      E(ctx, -6, -14, 3, 9, shade, -0.25); E(ctx, 2, -15, 3, 9, shade, 0.2);
+      E(ctx, 0, 0, 13, 9, wool);
+      E(ctx, 12, 3, 8, 6.5, '#e7d8bf');
+      E(ctx, 17, 1, 1.4, 1.2, '#3a2e24');
+      E(ctx, 2, -3, 2.6, 2.6, '#1b1410'); E(ctx, 2.8, -3.8, 0.8, 0.8, '#ffffff');
+      ctx.strokeStyle = '#1b1410'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, -5.5); ctx.lineTo(-1, -7.5); ctx.moveTo(2, -5.8); ctx.lineTo(1.6, -8); ctx.moveTo(4, -5.5); ctx.lineTo(4.5, -7.5); ctx.stroke();
+      if (spit) E(ctx, 17, 7, 4, 3.5, '#cfe8a8');
+      E(ctx, -4, -9, 7, 4, '#f7eedd');
+      ctx.restore();
+    } else if (g.boss === 'donkey') {
+      const hide = '#8e8a85', dark = '#5e5a56';
+      const buck = g.state === 'buck' ? 1 : 0;
+      ctx.rotate(buck * 0.12);
+      L(-24, -40, buck ? 1.25 : -sw, 42, dark, 7); L(20, -40, sw, 42, dark, 7);
+      ctx.strokeStyle = dark; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-38, -56); ctx.quadraticCurveTo(-46, -46, -44, -30); ctx.stroke();
+      E(ctx, -44, -28, 3.5, 6, '#2e2a27');
+      E(ctx, 0, -52, 40, 20, hide);
+      E(ctx, 2, -39, 28, 8, '#d8d4ce');
+      L(-30, -40, buck ? 1.45 : sw, 42, hide, 7.5); L(26, -40, -sw, 42, hide, 7.5);
+      ctx.strokeStyle = hide; ctx.lineWidth = 18; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(26, -58); ctx.quadraticCurveTo(38, -72, 50, -84); ctx.stroke();
+      ctx.strokeStyle = '#3e3a37'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(20, -66); ctx.quadraticCurveTo(32, -82, 44, -94); ctx.stroke();
+      ctx.save(); ctx.translate(56, -86); ctx.rotate(0.55);
+      E(ctx, -8, -16, 4.5, 15, hide, -0.35); E(ctx, -8, -24, 3, 6, '#3e3a37', -0.35);
+      E(ctx, -1, -17, 4.5, 15, hide, 0.15); E(ctx, -1, -26, 3, 6, '#3e3a37', 0.15);
+      E(ctx, 4, 2, 20, 10, hide);
+      E(ctx, 18, 5, 9, 8, '#e8e4de');
+      E(ctx, 22, 3, 1.6, 1.4, '#3a3632');
+      E(ctx, -2, -3, 2.6, 2.6, '#1b1410'); E(ctx, -1.2, -3.8, 0.8, 0.8, '#ffffff');
+      if (g.state === 'bray' || g.state === 'turn') { ctx.fillStyle = '#5b2b2b'; ctx.fillRect(14, 9, 10, 3); }
+      ctx.restore();
+    } else if (g.boss === 'emu') {
+      const runA = moving ? sw * 1.4 : 0;
+      L(-2, -54, -runA, 54, '#7d7466', 4.5);
+      E(ctx, 0, -66, 32, 22, '#5d5145');
+      ctx.strokeStyle = 'rgba(30,24,20,.5)'; ctx.lineWidth = 1.5;
+      for (let i = 0; i < 9; i++) { const fx = -26 + i * 6; ctx.beginPath(); ctx.moveTo(fx, -78 + (i % 3) * 6); ctx.quadraticCurveTo(fx - 4, -60, fx - 2, -48); ctx.stroke(); }
+      L(6, -54, runA, 54, '#8a8172', 4.5);
+      const dash = g.state === 'windup' || g.state === 'charge';
+      const hx = dash ? 50 : 36, hy = dash ? -88 : -126;
+      ctx.strokeStyle = '#8aa7bd'; ctx.lineWidth = 8; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(22, -76); ctx.quadraticCurveTo(dash ? 40 : 28, dash ? -80 : -104, hx, hy); ctx.stroke();
+      E(ctx, hx + 2, hy, 8, 6.5, '#3d3a3a');
+      E(ctx, hx + 11, hy + 1, 6, 2.4, '#2b2622');
+      E(ctx, hx + 2, hy - 2, 2.2, 2.2, '#ff9a3c'); E(ctx, hx + 2.3, hy - 2, 1, 1, '#111111');
+    }
+    ctx.restore();
+  }
+
+  // ---------- goat stampede ----------
+  function spawnGoats() {
+    const side = Math.random() < 0.5 ? -1 : 1;
+    for (let i = 0; i < 5; i++) {
+      goats.push({ x: side < 0 ? -40 - i * 35 : W + 40 + i * 35, y: 150 + i * 95 + rand(-15, 15), face: -side,
+        t: 10, cd: 0, walk: rand(0, 6), exitX: side < 0 ? -140 : W + 140, bleat: rand(0.5, 3) });
+    }
+    sfx.bleat();
+  }
+
+  function updateGoats(dt) {
+    const claimed = new Set();
+    for (const gt of goats) {
+      gt.t -= dt; gt.cd -= dt; gt.walk += dt * 16; gt.bleat -= dt;
+      if (gt.t <= 0) { moveToward(gt, gt.exitX, gt.y, 300, dt); continue; }
+      // each goat goes after a different goose when there are enough to go around
+      let tgt = null, bd = 1e9, free = null, fd = 1e9;
+      for (const g of geese) {
+        if (g.state === 'flee' || g.z > 25) continue;
+        const dd = Math.hypot(g.x - gt.x, g.y - gt.y);
+        if (dd < bd) { bd = dd; tgt = g; }
+        if (!claimed.has(g) && dd < fd) { fd = dd; free = g; }
+      }
+      if (free) { tgt = free; bd = fd; }
+      if (!tgt) continue;
+      claimed.add(tgt);
+      moveToward(gt, tgt.x, tgt.y, 240, dt);
+      if (bd < 36 + (tgt.big ? 12 : 0) && gt.cd <= 0) {
+        gt.cd = 0.6;
+        hitGoose(tgt, 1, Math.atan2(tgt.y - gt.y, tgt.x - gt.x), 520);
+        if (gt.bleat <= 0) { gt.bleat = rand(2, 4); showPop(gt.x, gt.y - 50, 'MEHHH', '#f1e8cf', 13); sfx.bleat(); }
+      }
+    }
+    for (let i = 0; i < goats.length; i++) {
+      for (let j = i + 1; j < goats.length; j++) {
+        const a = goats[i], b = goats[j];
+        const dx = b.x - a.x, dy = (b.y - a.y) * 1.5, dist = Math.hypot(dx, dy) || 0.01;
+        if (dist < 34) {
+          const push = (34 - dist) / 2;
+          a.x -= dx / dist * push; a.y -= dy / dist * push * 0.6;
+          b.x += dx / dist * push; b.y += dy / dist * push * 0.6;
+        }
+      }
+    }
+    goats = goats.filter(gt => gt.t > 0 || (gt.x > -100 && gt.x < W + 100));
+  }
+
+  function drawGoat(gt) {
+    ctx.save(); ctx.translate(gt.x, gt.y);
+    E(ctx, 0, 2, 22, 6, 'rgba(0,0,0,.25)');
+    ctx.scale(gt.face, 1);
+    const sw = Math.sin(gt.walk) * 0.5, ram = gt.cd > 0.35 ? 1 : 0;
+    const gl = (x, a) => {
+      ctx.save(); ctx.translate(x, -20); ctx.rotate(a);
+      ctx.strokeStyle = '#5a4c3e'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 18); ctx.stroke();
+      ctx.fillStyle = '#222222'; ctx.fillRect(-2.5, 17, 5, 3);
+      ctx.restore();
+    };
+    gl(-12, -sw); gl(12, sw);
+    E(ctx, -22, -36, 3, 6, '#f2efe6', -0.6);
+    E(ctx, 0, -30, 23, 12, '#f2efe6');
+    E(ctx, -6, -33, 9, 6, '#a8825a');
+    E(ctx, 4, -24, 15, 4, '#e2dccc');
+    gl(-8, sw); gl(16, -sw);
+    const hx = 26 + ram * 6, hy = -44 + ram * 14;
+    ctx.strokeStyle = '#f2efe6'; ctx.lineWidth = 9; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(16, -34); ctx.lineTo(hx - 4, hy + 4); ctx.stroke();
+    ctx.save(); ctx.translate(hx, hy); ctx.rotate(0.3 + ram * 0.5);
+    ctx.strokeStyle = '#8a7a62'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-2, -5); ctx.quadraticCurveTo(-8, -16, -16, -10); ctx.stroke();
+    E(ctx, -6, -2, 6, 2.5, '#e2dccc', -0.5);
+    E(ctx, 2, 0, 9, 6, '#f2efe6');
+    E(ctx, 9, 2, 4, 4, '#e8e2d4');
+    E(ctx, 1, -2, 2.2, 1.8, '#e7b931');
+    ctx.fillStyle = '#111111'; ctx.fillRect(-0.2, -2.6, 2.4, 1.2);
+    ctx.fillStyle = '#d8d0bf'; ctx.beginPath(); ctx.moveTo(6, 5); ctx.lineTo(10, 5); ctx.lineTo(7, 13); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    ctx.restore();
   }
 
   // ---------- update ----------
@@ -824,6 +1234,7 @@ kbd{font:600 11px/1 var(--body);background:#0f1610;border:1px solid var(--line);
       g.x += g.kbx * dt; g.y += g.kby * dt;
       const decay = Math.pow(0.003, dt);
       g.kbx *= decay; g.kby *= decay;
+      if (g.boss) { updateBoss(g, dt); continue; }
       if (g.stun > 0) {
         g.stun -= dt;
         if (g.stun <= 0) { g.state = 'walk'; g.t = rand(4, 7); }
@@ -953,12 +1364,13 @@ kbd{font:600 11px/1 var(--body);background:#0f1610;border:1px solid var(--line);
         waveTimer -= dt;
         if (waveTimer <= 0) startWave();
       } else {
+        if (bossPending) { bossT -= dt; if (bossT <= 0) { spawnBoss(bossPending, bossCycle); bossPending = null; } }
         spawnT -= dt;
         if (spawnT <= 0 && (toSpawn > 0 || gandersLeft > 0)) {
           spawnFlock();
           spawnT = Math.max(1.3, rand(2.4, 3.6) - wave * 0.1);
         }
-        if (toSpawn === 0 && gandersLeft === 0 && geese.length === 0) {
+        if (toSpawn === 0 && gandersLeft === 0 && !bossPending && geese.length === 0) {
           waveState = 'between'; waveTimer = 3.2;
           deer.hp = Math.min(100, deer.hp + 30);
           control = Math.min(100, control + 25);
@@ -1075,7 +1487,8 @@ kbd{font:600 11px/1 var(--body);background:#0f1610;border:1px solid var(--line);
   }
 
   function drawGoose(g) {
-    const s = g.big ? 1.5 : 1;
+    if (g.boss && g.boss !== 'goose') { drawBeast(g); return; }
+    const s = g.scale || (g.big ? 1.5 : 1);
     const flying = g.z > 2;
     const swimming = !flying && g.state !== 'flee' && inPond(g.x, g.y);
     ctx.save(); ctx.translate(g.x, g.y);
@@ -1084,6 +1497,7 @@ kbd{font:600 11px/1 var(--body);background:#0f1610;border:1px solid var(--line);
     ctx.translate(0, -g.z);
     if (swimming) ctx.translate(0, (8 + Math.sin(time * 3 + g.id) * 0.8) * s);
     ctx.scale(g.face * s, s);
+    if (g.flash > 0) ctx.globalAlpha = 0.55;
     if (swimming) { ctx.beginPath(); ctx.rect(-60, -90, 120, 87); ctx.clip(); }
     if (g.stun > 0) ctx.rotate(Math.sin(time * 40) * 0.08);
 
@@ -1145,7 +1559,7 @@ kbd{font:600 11px/1 var(--body);background:#0f1610;border:1px solid var(--line);
       ctx.beginPath(); ctx.ellipse(g.x, g.y + 5 * s, (21 + Math.sin(time * 4 + g.id) * 1.5) * s, 4 * s, 0, 0, Math.PI * 2); ctx.stroke();
     }
     // a gander wears its hit points on its sleeve
-    if (g.big && g.state !== 'flee') {
+    if (g.big && !g.boss && g.state !== 'flee') {
       const w = 44, x = g.x - w / 2, y = g.y - g.z - 74;
       ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(x, y, w, 5);
       ctx.fillStyle = '#e0a83f'; ctx.fillRect(x, y, w * Math.max(0, g.hp) / 7, 5);
@@ -1198,6 +1612,7 @@ kbd{font:600 11px/1 var(--body);background:#0f1610;border:1px solid var(--line);
     const ground = [{ y: deer.y, draw: drawDeer }];
     const air = [];
     for (const g of geese) (g.z > 2 ? air : ground).push({ y: g.y, g });
+    for (const gt of goats) ground.push({ y: gt.y, draw: () => drawGoat(gt) });
     ground.sort((a, b) => a.y - b.y);
     for (const e of ground) e.g ? drawGoose(e.g) : e.draw();
     air.sort((a, b) => a.y - b.y);
@@ -1211,6 +1626,8 @@ kbd{font:600 11px/1 var(--body);background:#0f1610;border:1px solid var(--line);
         E(ctx, 0, 0, 4.5, 1.7, p.c); ctx.restore();
       } else if (p.k === 'd') {
         E(ctx, p.x, p.y, 2, 2, `rgba(220,240,245,${al})`);
+      } else if (p.k === 'b') {
+        E(ctx, p.x, p.y, 2.6, 2.1, `rgba(107,68,35,${al})`);
       } else if (p.k === 'u') {
         E(ctx, p.x, p.y, 4 * (1.5 - al), 2.5 * (1.5 - al), `rgba(180,160,110,${al * 0.5})`);
       }
@@ -1236,6 +1653,16 @@ kbd{font:600 11px/1 var(--body);background:#0f1610;border:1px solid var(--line);
     // screen space from here on
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     drawMarkers();
+    const bossG = mode === 'play' ? geese.find(g => g.boss && g.state !== 'flee') : null;
+    if (bossG) {
+      const bw = Math.min(420, cssW * 0.55), bx = (cssW - bw) / 2, by = cssH - 24;
+      ctx.fillStyle = 'rgba(15,22,16,.8)'; ctx.fillRect(bx - 2, by - 2, bw + 4, 12);
+      ctx.fillStyle = '#e8623f'; ctx.fillRect(bx, by, bw * Math.max(0, bossG.hp / bossG.max), 8);
+      ctx.textAlign = 'center'; ctx.font = '15px "Bowlby One SC", Impact, sans-serif';
+      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(20,29,22,.9)';
+      ctx.strokeText(BOSS_INFO[bossG.boss].name, cssW / 2, by - 7);
+      ctx.fillStyle = '#f1e8cf'; ctx.fillText(BOSS_INFO[bossG.boss].name, cssW / 2, by - 7);
+    }
     if (banner && mode === 'play') {
       const bs = Math.min(1, cssW / 900);
       const by = cssH * 0.28;

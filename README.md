@@ -13,7 +13,9 @@ Willow is a doe with a broken front leg, and the Canada geese want her pond. Dri
 | Kick behind | K or L | Kick button |
 | Pause | P or Esc | Pause button |
 
-Grab the glowing orbs for power-ups: Laser Eyes, Acorn Blaster, Thunder Snort, Golden Hooves and Bread Decoy.
+Grab the glowing orbs for power-ups: Laser Eyes, Acorn Blaster, Poop Cannon, Goat Stampede, Thunder Snort, Golden Hooves and Bread Decoy.
+
+Every third wave is a boss fight: a Giant Goose, a Llama, a Donkey and an Emu. They come back tougher after that.
 
 On a phone, turn it sideways for the best view.
 
