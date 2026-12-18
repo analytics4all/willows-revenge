@@ -1197,7 +1197,7 @@ button:disabled{opacity:.5;cursor:default}
       src.start(ac.currentTime + 0.25);
       voiceSrc = src;
       src.onended = () => { if (voiceSrc === src) voiceSrc = null; try { comp.disconnect(); } catch (e) {} };
-      duckFor(4.0);
+      duckFor(voiceBuf.duration + 0.4);
       return;
     }
     try {
@@ -1208,7 +1208,7 @@ button:disabled{opacity:.5;cursor:default}
       // prefer the deepest-sounding male voice the device has
       const pick = re => voices.find(x => /^en/i.test(x.lang) && re.test(x.name));
       const v = pick(/david|daniel|fred|george|james|guy|ryan|thomas/i) || pick(/male|mark|alex/i) || voices.find(x => /^en/i.test(x.lang));
-      [[1, 'ESTABAN!', 0.5], [0.7, 'ESTABAN', 0.6], [0.4, 'Estaban', 0.7]].forEach(([vol, txt, rate]) => {
+      [[1, 'Estaban, the Destroyer!', 0.75], [0.35, 'the Destroyer', 0.8]].forEach(([vol, txt, rate]) => {
         const u = new SpeechSynthesisUtterance(txt);
         if (v) u.voice = v;
         u.pitch = 0; u.rate = rate; u.volume = vol;
@@ -1217,7 +1217,7 @@ button:disabled{opacity:.5;cursor:default}
       // the browser voice can't be made louder directly, so the game quiets
       // everything else for a moment and a sub-bass rumble rides under it
       if (ac && master) {
-        duckFor(3.2);
+        duckFor(4.2);
         const rumble = ac.createGain(); rumble.gain.value = 0.7; rumble.connect(ac.destination);
         tone('sine', 44, 32, 3.0, 0.9, 0.25, rumble);
         tone('sawtooth', 55, 41, 2.6, 0.12, 0.25, rumble);
@@ -1234,7 +1234,7 @@ button:disabled{opacity:.5;cursor:default}
     esta = { x: lx, y: ly, z: 520, face: lx < deer.x ? 1 : -1, t: 12, cd: 0, walk: 0, bite: 0, descend: 0.9 };
     epic = { t: 0, bolt: 0.3, lx, ly };
     slowmo = 1.0; flashT = 0.5;
-    banner = { text: 'ESTABAN', sub: 'THE WHITE DEMON CHIHUAHUA HAS ANSWERED', t: 3.4, max: 3.4, big: true };
+    banner = { text: 'ESTABAN', sub: 'THE DESTROYER HAS ANSWERED', t: 3.4, max: 3.4, big: true };
     shake = Math.max(shake, 16);
     sfx.thunder(); sfx.choir(); zeusShout();
   }
@@ -1699,7 +1699,8 @@ button:disabled{opacity:.5;cursor:default}
       if (g.boss) { updateBoss(g, dt); continue; }
       if (g.stun > 0) {
         g.stun -= dt;
-        if (g.stun <= 0) { g.state = 'walk'; g.t = rand(4, 7); }
+        // a goose stunned on its way down goes back to landing, rather than walking around in mid-air
+        if (g.stun <= 0) { if (g.z > 2) g.state = 'fly'; else { g.state = 'walk'; g.t = rand(4, 7); } }
         continue;
       }
       const wet = inPond(g.x, g.y);
@@ -1785,6 +1786,8 @@ button:disabled{opacity:.5;cursor:default}
       }
       if (g.state !== 'fly' && g.state !== 'flee') {
         g.x = clamp(g.x, 24, W - 24); g.y = clamp(g.y, 104, H - 10);
+        // safety net: any goose that isn't flying or fleeing drops to the ground, so it can always be hit
+        if (g.z > 0) g.z = Math.max(0, g.z - 260 * dt);
       }
     }
     // spacing between grounded geese, and between geese and the deer

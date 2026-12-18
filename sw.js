@@ -1,7 +1,7 @@
 // Offline support for the installed app.
 // The page itself is fetched network-first so a new push to GitHub shows up on the next launch;
 // everything else (voice clip, icons, Google Fonts) is cache-first.
-const CACHE = 'willow-v1';
+const CACHE = 'willow-v2';
 const SHELL = ['./', './index.html', './estaban-voice.wav', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
