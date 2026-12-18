@@ -1181,7 +1181,7 @@ button:disabled{opacity:.5;cursor:default}
     const now = ac.currentTime;
     master.gain.cancelScheduledValues(now);
     master.gain.setValueAtTime(master.gain.value, now);
-    master.gain.setTargetAtTime(0.12, now + 0.3, 0.08);
+    master.gain.setTargetAtTime(0.12, now, 0.04);   // quiet before he starts speaking, so nothing covers the words
     master.gain.setTargetAtTime(0.5, now + seconds, 0.4);
   }
   function zeusShout() {
@@ -1189,9 +1189,9 @@ button:disabled{opacity:.5;cursor:default}
     if (ac && voiceBuf) {
       stopVoice();
       const src = ac.createBufferSource(); src.buffer = voiceBuf;
-      const boost = ac.createGain(); boost.gain.value = 1.8;
+      const boost = ac.createGain(); boost.gain.value = 1.4;
       const comp = ac.createDynamicsCompressor();
-      comp.threshold.value = -14; comp.knee.value = 6; comp.ratio.value = 8;
+      comp.threshold.value = -10; comp.knee.value = 6; comp.ratio.value = 4;
       comp.attack.value = 0.003; comp.release.value = 0.25;
       src.connect(boost); boost.connect(comp); comp.connect(ac.destination);
       src.start(ac.currentTime + 0.25);
@@ -1208,21 +1208,12 @@ button:disabled{opacity:.5;cursor:default}
       // prefer the deepest-sounding male voice the device has
       const pick = re => voices.find(x => /^en/i.test(x.lang) && re.test(x.name));
       const v = pick(/david|daniel|fred|george|james|guy|ryan|thomas/i) || pick(/male|mark|alex/i) || voices.find(x => /^en/i.test(x.lang));
-      [[1, 'Estaban, the Destroyer!', 0.75], [0.35, 'the Destroyer', 0.8]].forEach(([vol, txt, rate]) => {
-        const u = new SpeechSynthesisUtterance(txt);
-        if (v) u.voice = v;
-        u.pitch = 0; u.rate = rate; u.volume = vol;
-        ss.speak(u);
-      });
-      // the browser voice can't be made louder directly, so the game quiets
-      // everything else for a moment and a sub-bass rumble rides under it
-      if (ac && master) {
-        duckFor(4.2);
-        const rumble = ac.createGain(); rumble.gain.value = 0.7; rumble.connect(ac.destination);
-        tone('sine', 44, 32, 3.0, 0.9, 0.25, rumble);
-        tone('sawtooth', 55, 41, 2.6, 0.12, 0.25, rumble);
-        setTimeout(() => { try { rumble.disconnect(); } catch (e) {} }, 4000);
-      }
+      const u = new SpeechSynthesisUtterance('Estaban the Destroyer');
+      if (v) u.voice = v;
+      u.pitch = 0.7; u.rate = 0.85; u.volume = 1;
+      ss.speak(u);
+      // the browser voice can't be made louder directly, so the game quiets everything else while it speaks
+      if (ac && master) duckFor(2.6);
     } catch (e) {}
   }
   try { if (window.speechSynthesis) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); } } catch (e) {}
